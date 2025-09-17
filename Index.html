@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Address Scanner & Route Optimizer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            background: white;
+            min-height: 100vh;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px 0;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .header h1 {
+            color: #4a5568;
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #718096;
+            font-size: 0.9rem;
+        }
+
+        .scan-section {
+            margin-bottom: 30px;
+        }
+
+        .scan-button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 15px;
+        }
+
+        .scan-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .camera-section {
+            margin-bottom: 20px;
+        }
+
+        #video {
+            width: 100%;
+            border-radius: 10px;
+            display: none;
+            margin-bottom: 10px;
+        }
+
+        .camera-controls {
+            display: none;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .camera-controls button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .capture-btn {
+            background: #48bb78;
+            color: white;
+        }
+
+        .stop-btn {
+            background: #f56565;
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 10px;
+            margin: 15px 0;
+            display: none;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .addresses-section {
+            margin-bottom: 30px;
+        }
+
+        .addresses-section h3 {
+            color: #4a5568;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .address-list {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .address-item {
+            background: white;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            border-left: 4px solid #4facfe;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .address-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .address-text {
+            flex: 1;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .remove-btn {
+            background: #f56565;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        .manual-input {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .manual-input input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .add-btn {
+            background: #48bb78;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .route-section {
+            margin-bottom: 20px;
+        }
+
+        .optimize-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 15px;
+        }
+
+        .optimize-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(250, 112, 154, 0.4);
+        }
+
+        .optimize-btn:disabled {
+            background: #e2e8f0;
+            color: #a0aec0;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .route-info {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .route-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: #718096;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .start-navigation-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .start-navigation-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(67, 233, 123, 0.4);
+        }
+
+        .error-message {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+            display: none;
+        }
+
+        .success-message {
+            background: #c6f6d5;
+            color: #276749;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+            display: none;
+        }
+
+        #map {
+            width: 100%;
+            height: 200px;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📍 Route Optimizer</h1>
+            <p>Scan addresses and get optimized routes instantly</p>
+        </div>
+
+        <div class="scan-section">
+            <button class="scan-button" onclick="startCamera()">📷 Start Camera Scan</button>
+            <button class="scan-button" onclick="document.getElementById('fileInput').click()">📁 Upload Image</button>
+            <input type="file" id="fileInput" class="file-input" accept="image/*" onchange="handleImageUpload(event)">
+            
+            <div class="camera-section">
+                <video id="video" autoplay></video>
+                <div class="camera-controls">
+                    <button class="capture-btn" onclick="captureImage()">📸 Capture</button>
+                    <button class="stop-btn" onclick="stopCamera()">❌ Stop</button>
+                </div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Scanning addresses...</p>
+            </div>
+
+            <div class="error-message" id="errorMessage"></div>
+            <div class="success-message" id="successMessage"></div>
+        </div>
+
+        <div class="addresses-section">
+            <h3>📋 Detected Addresses</h3>
+            <div class="address-list" id="addressList">
+                <p style="text-align: center; color: #a0aec0; padding: 20px;">No addresses detected yet. Scan an image or add manually.</p>
+            </div>
+            
+            <div class="manual-input">
+                <input type="text" id="manualAddress" placeholder="Enter address manually...">
+                <button class="add-btn" onclick="addManualAddress()">➕ Add</button>
+            </div>
+        </div>
+
+        <div class="route-section">
+            <button class="optimize-btn" id="optimizeBtn" onclick="optimizeRoute()" disabled>🗺️ Optimize Route</button>
+            
+            <div class="route-info" id="routeInfo">
+                <div class="route-stats">
+                    <div class="stat-item">
+                        <div class="stat-label">Total Distance</div>
+                        <div class="stat-value" id="totalDistance">-</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Est. Time</div>
+                        <div class="stat-value" id="totalTime">-</div>
+                    </div>
+                </div>
+                <button class="start-navigation-btn" onclick="startNavigation()">🧭 Start Navigation</button>
+            </div>
+            
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script>
+        let addresses = [];
+        let optimizedRoute = null;
+        let stream = null;
+
+        async function startCamera() {
+            try {
+                const video = document.getElementById('video');
+                const cameraControls = document.querySelector('.camera-controls');
+                
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    } 
+                });
+                
+                video.srcObject = stream;
+                video.style.display = 'block';
+                cameraControls.style.display = 'flex';
+                
+                showSuccess('Camera started! Position your document and tap capture.');
+            } catch (error) {
+                showError('Could not access camera. Please check permissions.');
+                console.error('Camera error:', error);
+            }
+        }
+
+        function stopCamera() {
+            const video = document.getElementById('video');
+            const cameraControls = document.querySelector('.camera-controls');
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            
+            video.style.display = 'none';
+            cameraControls.style.display = 'none';
+        }
+
+        async function captureImage() {
+            const video = document.getElementById('video');
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0);
+            
+            const imageData = canvas.toDataURL('image/jpeg');
+            await processImage(imageData);
+            stopCamera();
+        }
+
+        async function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                await processImage(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function processImage(imageData) {
+            showLoading(true);
+            hideMessages();
+
+            try {
+                const result = await Tesseract.recognize(imageData, 'eng', {
+                    logger: m => console.log(m)
+                });
+
+                const text = result.data.text;
+                const detectedAddresses = extractAddresses(text);
+
+                if (detectedAddresses.length > 0) {
+                    detectedAddresses.forEach(addr => addAddress(addr));
+                    showSuccess(`Found ${detectedAddresses.length} address(es)!`);
+                } else {
+                    showError('No addresses found. Try a clearer image or add addresses manually.');
+                }
+            } catch (error) {
+                showError('Error processing image. Please try again.');
+                console.error('OCR Error:', error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function extractAddresses(text) {
+            const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+            const addresses = [];
+            
+            const addressPatterns = [
+                /^\d+\s+[\w\s]+(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|circle|cir|court|ct|place|pl|way|pkwy|parkway|highway|hwy)/i,
+                /^\d+\s+[\w\s]+,\s*[\w\s]+,\s*[a-z]{2}\s*\d{5}/i,
+                /[\w\s]+,\s*[\w\s]+,\s*[a-z]{2}\s*\d{5}/i
+            ];
+
+            for (let line of lines) {
+                if (addressPatterns.some(pattern => pattern.test(line))) {
+                    if (!addresses.includes(line)) {
+                        addresses.push(line);
+                    }
+                }
+            }
+
+            // Also look for potential addresses with common keywords
+            const keywords = ['street', 'avenue', 'road', 'drive', 'lane', 'blvd', 'ct', 'pl'];
+            for (let line of lines) {
+                if (keywords.some(keyword => line.toLowerCase().includes(keyword)) && 
+                    line.length > 10 && !addresses.includes(line)) {
+                    addresses.push(line);
+                }
+            }
+
+            return addresses.slice(0, 10); // Limit to 10 addresses
+        }
+
+        function addAddress(address) {
+            if (!addresses.includes(address)) {
+                addresses.push(address);
+                updateAddressList();
+                updateOptimizeButton();
+            }
+        }
+
+        function addManualAddress() {
+            const input = document.getElementById('manualAddress');
+            const address = input.value.trim();
+            
+            if (address) {
+                addAddress(address);
+                input.value = '';
+                showSuccess('Address added successfully!');
+            }
+        }
+
+        function removeAddress(index) {
+            addresses.splice(index, 1);
+            updateAddressList();
+            updateOptimizeButton();
+            
+            if (addresses.length === 0) {
+                document.getElementById('routeInfo').style.display = 'none';
+                document.getElementById('map').style.display = 'none';
+            }
+        }
+
+        function updateAddressList() {
+            const addressList = document.getElementById('addressList');
+            
+            if (addresses.length === 0) {
+                addressList.innerHTML = '<p style="text-align: center; color: #a0aec0; padding: 20px;">No addresses detected yet. Scan an image or add manually.</p>';
+                return;
+            }
+
+            addressList.innerHTML = addresses.map((address, index) => `
+                <div class="address-item">
+                    <div class="address-text">${address}</div>
+                    <button class="remove-btn" onclick="removeAddress(${index})">✖</button>
+                </div>
+            `).join('');
+        }
+
+        function updateOptimizeButton() {
+            const optimizeBtn = document.getElementById('optimizeBtn');
+            optimizeBtn.disabled = addresses.length < 2;
+        }
+
+        async function optimizeRoute() {
+            if (addresses.length < 2) {
+                showError('Need at least 2 addresses to optimize route.');
+                return;
+            }
+
+            showLoading(true);
+            hideMessages();
+
+            try {
+                // Simulate route optimization (in real app, this would use Google Maps API)
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                
+                // Mock optimized route data
+                optimizedRoute = {
+                    addresses: [...addresses].sort(() => Math.random() - 0.5), // Random shuffle for demo
+                    totalDistance: `${(Math.random() * 50 + 10).toFixed(1)} mi`,
+                    totalTime: `${Math.floor(Math.random() * 120 + 30)} min`,
+                    waypoints: addresses.map((addr, i) => ({
+                        address: addr,
+                        order: i + 1
+                    }))
+                };
+
+                displayRouteInfo();
+                showSuccess('Route optimized successfully!');
+                
+            } catch (error) {
+                showError('Error optimizing route. Please try again.');
+                console.error('Route optimization error:', error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function displayRouteInfo() {
+            const routeInfo = document.getElementById('routeInfo');
+            const totalDistance = document.getElementById('totalDistance');
+            const totalTime = document.getElementById('totalTime');
+            
+            totalDistance.textContent = optimizedRoute.totalDistance;
+            totalTime.textContent = optimizedRoute.totalTime;
+            
+            routeInfo.style.display = 'block';
+            
+            // Show mock map
+            const map = document.getElementById('map');
+            map.style.display = 'block';
+            map.innerHTML = `
+                <div style="background: linear-gradient(45deg, #4facfe, #00f2fe); height: 100%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600;">
+                    🗺️ Optimized Route Map<br>
+                    <small style="font-size: 0.8em; opacity: 0.8;">${addresses.length} stops planned</small>
+                </div>
+            `;
+        }
+
+        function startNavigation() {
+            if (!optimizedRoute) {
+                showError('Please optimize route first.');
+                return;
+            }
+
+            // In a real app, this would open Google Maps with the optimized route
+            const destination = encodeURIComponent(addresses.join(' to '));
+            const mapsUrl = `https://www.google.com/maps/dir/${destination}`;
+            
+            showSuccess('Opening navigation in Google Maps...');
+            
+            // Simulate opening Maps after a delay
+            setTimeout(() => {
+                alert(`In a real app, this would open Google Maps with your optimized route visiting:\n\n${optimizedRoute.addresses.map((addr, i) => `${i + 1}. ${addr}`).join('\n')}\n\nTotal Distance: ${optimizedRoute.totalDistance}\nEstimated Time: ${optimizedRoute.totalTime}`);
+            }, 1000);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        function showSuccess(message) {
+            const successDiv = document.getElementById('successMessage');
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        function hideMessages() {
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('successMessage').style.display = 'none';
+        }
+
+        // Initialize
+        updateOptimizeButton();
+    </script>
+</body>
+</html>
